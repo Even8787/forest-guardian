@@ -1,0 +1,105 @@
+# ============================================
+# Docker Compose 配置 - 與 XAMPP 共存版本
+# ============================================
+# 此配置修改了端口映射，避免與 XAMPP 衝突：
+# - MySQL: 3307 而非 3306
+# - App: 3001 而非 3000（可選）
+# ============================================
+
+version: '3.8'
+
+services:
+  # MySQL 資料庫服務
+  mysql:
+    image: mysql:8.0
+    container_name: forest_guardian_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-forest123}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-forest_guardian}
+      MYSQL_USER: ${MYSQL_USER:-forest_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-forest123}
+    ports:
+      - "3307:3306"  # 修改為 3307 避免與 XAMPP 衝突
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init-db:/docker-entrypoint-initdb.d
+    networks:
+      - forest_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MQTT Broker (Mosquitto)
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: forest_guardian_mqtt
+    restart: always
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+    networks:
+      - forest_network
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/#", "-C", "1", "-i", "healthcheck", "-W", "3"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Node.js 應用服務
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: forest_guardian_app
+    restart: always
+    ports:
+      - "3001:3000"  # 修改為 3001 避免與其他服務衝突
+    environment:
+      # 資料庫配置
+      DB_HOST: mysql
+      DB_USER: ${MYSQL_USER:-forest_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-forest123}
+      DB_NAME: ${MYSQL_DATABASE:-forest_guardian}
+      DB_PORT: 3306
+      # MQTT 配置
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      # 外部 MQTT
+      EXTERNAL_MQTT_HOST: ${EXTERNAL_MQTT_HOST:-www.coolerd.net}
+      EXTERNAL_MQTT_PORT: ${EXTERNAL_MQTT_PORT:-1883}
+      # 應用配置
+      NODE_ENV: production
+      PORT: 3000
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - forest_network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/sensor-data"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+# 網路配置
+networks:
+  forest_network:
+    driver: bridge
+
+# 資料卷配置
+volumes:
+  mysql_data:
+    driver: local
+

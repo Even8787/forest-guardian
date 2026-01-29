@@ -1,0 +1,35 @@
+# 依賴套件
+node_modules/
+
+# 日誌文件
+logs/
+*.log
+
+# 環境配置（包含敏感資訊）
+.env
+.env.local
+
+# 系統文件
+.DS_Store
+Thumbs.db
+
+# IDE 設定
+.vscode/
+.idea/
+
+# 測試和臨時文件
+*.bat
+/*.sql
+# 保留 init-db 資料夾中的 SQL
+!init-db/
+
+# 說明文檔（可選保留，但這裡排除以精簡專案）
+*.md
+!README.md
+
+# Docker 數據卷（本地數據）
+mysql_data/
+
+# 其他
+myweb/
+使用方式.txt

@@ -1,0 +1,47 @@
+# Node modules
+node_modules
+npm-debug.log
+
+# Git files
+.git
+.gitignore
+
+# Documentation and markdown files (optional, remove if you want to include them)
+*.md
+
+# Test files and scripts
+*.bat
+test_*.sql
+send_*.bat
+fix_*.sql
+check_*.sql
+clean_*.sql
+insert_*.sql
+update_*.sql
+add_*.sql
+
+# IDE and editor files
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment files (will be handled by docker-compose)
+.env
+.env.local
+.env.*.local
+
+# Log files
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+

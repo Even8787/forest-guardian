@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>時間排程設定 - 森林守護者</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            margin: 0;
+            font-size: 2.5em;
+            font-weight: bold;
+        }
+
+        .header p {
+            color: #7f8c8d;
+            margin: 10px 0 0 0;
+            font-size: 1.1em;
+        }
+
+        .current-time {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+            border-left: 4px solid #3498db;
+        }
+
+        .schedule-card {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease;
+        }
+
+        .schedule-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        }
+
+        .schedule-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .node-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .status-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            color: white;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+
+        .status-enabled {
+            background: #27ae60;
+        }
+
+        .status-disabled {
+            background: #e74c3c;
+        }
+
+        .status-active {
+            background: #f39c12;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 15px;
+            align-items: end;
+        }
+
+        .form-row > div {
+            flex: 1;
+        }
+
+        input[type="time"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 1em;
+            transition: border-color 0.3s ease;
+        }
+
+        input[type="time"]:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 60px;
+            height: 32px;
+            margin-left: 10px;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+            position: absolute;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s ease;
+            border-radius: 32px;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 24px;
+            width: 24px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s ease;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+        }
+
+        .slider:hover {
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2), 0 0 8px rgba(39, 174, 96, 0.3);
+        }
+
+        input:checked + .slider {
+            background-color: #27ae60;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(28px);
+        }
+
+        input:focus + .slider {
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 3px rgba(39, 174, 96, 0.2);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            margin-right: 10px;
+        }
+
+        .btn:hover {
+            background: linear-gradient(135deg, #2980b9, #1f5f99);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn-save {
+            background: linear-gradient(135deg, #27ae60, #229954);
+        }
+
+        .btn-save:hover {
+            background: linear-gradient(135deg, #229954, #1e8449);
+            box-shadow: 0 4px 12px rgba(39, 174, 96, 0.3);
+        }
+
+        .navigation {
+            text-align: center;
+            margin-top: 30px;
+        }
+
+        .navigation a {
+            background: linear-gradient(135deg, #95a5a6, #7f8c8d);
+            color: white;
+            text-decoration: none;
+            padding: 12px 25px;
+            border-radius: 5px;
+            margin: 0 10px;
+            display: inline-block;
+            transition: all 0.3s ease;
+        }
+
+        .navigation a:hover {
+            background: linear-gradient(135deg, #7f8c8d, #6c7b7d);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(149, 165, 166, 0.3);
+        }
+
+        .time-range-display {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            border-left: 4px solid #3498db;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border: 1px solid transparent;
+        }
+
+        .alert-success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+
+        .alert-error {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+
+        /* 節點選擇器專用樣式 */
+        .node-selector:checked + .slider {
+            background-color: #3498db !important;
+        }
+        
+        .node-selector + .slider:hover {
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2), 0 0 8px rgba(52, 152, 219, 0.3);
+        }
+        
+        .batch-controls {
+            animation: fadeInUp 0.5s ease-out;
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        /* 選中狀態的卡片樣式 */
+        .schedule-card.selected {
+            border: 2px solid #3498db;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🕒 時間排程設定</h1>
+            <p>設定節點 MQTT 警告通知的接收時間範圍</p>
+        </div>
+
+        <div class="current-time">
+            <strong>當前台北時間：</strong><span id="currentTime">載入中...</span>
+        </div>
+
+        <!-- 批量操作控制區域 -->
+        <div class="batch-controls" style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 2px solid #e9ecef;">
+            <h3 style="margin: 0 0 15px 0; color: #2c3e50; display: flex; align-items: center;">
+                <span style="margin-right: 10px;">⚡</span>批量設定操作
+            </h3>
+            
+            <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center; margin-bottom: 15px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                        <span class="slider"></span>
+                    </label>
+                    <label for="selectAll" style="font-weight: bold; cursor: pointer;">全選/取消全選</label>
+                </div>
+                
+                <div style="border-left: 2px solid #dee2e6; padding-left: 20px; display: flex; gap: 15px; align-items: center;">
+                    <div>
+                        <label style="margin-bottom: 5px; display: block; font-weight: bold;">批量時間設定</label>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <input type="time" id="batchStartTime" style="width: 120px;" placeholder="開始時間">
+                            <span>至</span>
+                            <input type="time" id="batchEndTime" style="width: 120px;" placeholder="結束時間">
+                            <button class="btn" onclick="applyBatchTime()" style="padding: 8px 15px;">套用時間</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn" onclick="batchEnable()" style="background: linear-gradient(135deg, #27ae60, #229954);">
+                    ✅ 批量啟用選中節點
+                </button>
+                <button class="btn" onclick="batchDisable()" style="background: linear-gradient(135deg, #e74c3c, #c0392b);">
+                    ❌ 批量停用選中節點
+                </button>
+                <button class="btn btn-save" onclick="saveAllSchedules()" style="background: linear-gradient(135deg, #f39c12, #e67e22);">
+                    💾 保存所有變更
+                </button>
+                <span id="selectedCount" style="color: #7f8c8d; font-weight: bold; margin-left: 10px;">未選擇任何節點</span>
+            </div>
+        </div>
+
+        <div id="alertContainer"></div>
+
+        <div id="schedulesContainer">
+            <!-- 時間排程卡片將動態載入到這裡 -->
+        </div>
+
+        <div class="navigation">
+            <a href="/map.html">🗺️ 返回地圖頁面</a>
+            <a href="/realtime.html">📊 即時監控</a>
+            <a href="/history.html">📋 歷史記錄</a>
+        </div>
+    </div>
+
+    <script src="js/common.js"></script>
+    <script>
+        // 全域變數
+        let schedules = [];
+
+        // 頁面載入完成時初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadSchedules();
+            updateCurrentTime();
+            setInterval(updateCurrentTime, 1000); // 每秒更新時間
+        });
+
+        // 更新當前時間顯示
+        function updateCurrentTime() {
+            const now = new Date();
+            const taipeiTime = now.toLocaleString('zh-TW', {
+                timeZone: 'Asia/Taipei',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('currentTime').textContent = taipeiTime;
+        }
+
+        // 載入所有時間排程
+        async function loadSchedules() {
+            try {
+                const response = await fetch('/api/schedules');
+                if (!response.ok) {
+                    throw new Error('無法載入時間排程');
+                }
+                
+                schedules = await response.json();
+                renderSchedules();
+            } catch (error) {
+                console.error('載入時間排程失敗:', error);
+                showAlert('載入時間排程失敗: ' + error.message, 'error');
+            }
+        }
+
+        // 渲染時間排程卡片
+        function renderSchedules() {
+            const container = document.getElementById('schedulesContainer');
+            
+            if (schedules.length === 0) {
+                container.innerHTML = `
+                    <div class="schedule-card">
+                        <p style="text-align: center; color: #7f8c8d;">
+                            目前沒有任何時間排程設定。
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = schedules.map(schedule => {
+                const startTime = schedule.start_time.substring(0, 5); // 移除秒數
+                const endTime = schedule.end_time.substring(0, 5);
+                const isEnabled = schedule.is_enabled;
+                
+                return `
+                    <div class="schedule-card" data-node-id="${schedule.node_id}">
+                        <div class="schedule-header">
+                            <div style="display: flex; align-items: center; gap: 15px;">
+                                <label class="toggle-switch" style="margin: 0;">
+                                    <input type="checkbox" class="node-selector" data-node-id="${schedule.node_id}" onchange="updateSelectedCount()">
+                                    <span class="slider" style="background-color: #6c757d;"></span>
+                                </label>
+                                <div class="node-title">${schedule.node_name}</div>
+                            </div>
+                            <div>
+                                <span class="status-badge ${isEnabled ? 'status-enabled' : 'status-disabled'}">
+                                    ${isEnabled ? '啟用' : '停用'}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-bottom: 15px;">
+                            <div style="display: flex; align-items: center; gap: 10px; background: #f8f9fa; padding: 10px; border-radius: 5px;">
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="allDay-${schedule.node_id}" onchange="toggleAllDay(${schedule.node_id})">
+                                    <span class="slider"></span>
+                                </label>
+                                <label for="allDay-${schedule.node_id}" style="margin: 0; cursor: pointer; font-weight: bold; color: #2c3e50;">
+                                    🌏 全天24小時開啟
+                                </label>
+                                <span style="color: #7f8c8d; font-size: 0.9em; margin-left: auto;">(選中後將全天接收警告通知)</span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div>
+                                <label>開始時間</label>
+                                <input type="time" id="startTime-${schedule.node_id}" value="${startTime}">
+                            </div>
+                            <div>
+                                <label>結束時間</label>
+                                <input type="time" id="endTime-${schedule.node_id}" value="${endTime}">
+                            </div>
+                            <div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-left: 20px;">
+                                <label style="margin-bottom: 0; white-space: nowrap;">啟用狀態</label>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="enabled-${schedule.node_id}" ${isEnabled ? 'checked' : ''}>
+                                    <span class="slider"></span>
+                                </label>
+                                <span style="font-size: 0.9em; color: ${isEnabled ? '#27ae60' : '#e74c3c'}; font-weight: bold;" id="toggle-text-${schedule.node_id}">
+                                    ${isEnabled ? '已啟用' : '已停用'}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="time-range-display">
+                            <strong>時間範圍說明：</strong>
+                            ${startTime <= endTime ? 
+                                `每日 ${startTime} 至 ${endTime}` : 
+                                `每日 ${startTime} 至隔日 ${endTime} (跨日)`
+                            }
+                        </div>
+                        
+                        <div style="margin-top: 15px;">
+                            <button class="btn btn-save" onclick="saveSchedule(${schedule.node_id})">
+                                💾 儲存設定
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // 添加toggle switch的事件監聽器
+            schedules.forEach(schedule => {
+                const toggleInput = document.getElementById(`enabled-${schedule.node_id}`);
+                if (toggleInput) {
+                    toggleInput.addEventListener('change', function() {
+                        updateToggleText(schedule.node_id, this.checked);
+                    });
+                }
+                
+                // 檢查是否為24小時模式並初始化全天復選框
+                const startTime = schedule.start_time.substring(0, 5);
+                const endTime = schedule.end_time.substring(0, 5);
+                if (startTime === '00:00' && endTime === '23:59') {
+                    const allDayCheckbox = document.getElementById(`allDay-${schedule.node_id}`);
+                    if (allDayCheckbox) {
+                        allDayCheckbox.checked = true;
+                        toggleAllDay(schedule.node_id);
+                    }
+                }
+            });
+            
+            // 初始化選擇狀態
+            updateSelectedCount();
+        }
+
+        // 更新toggle switch的狀態文字
+        function updateToggleText(nodeId, isEnabled) {
+            const textElement = document.getElementById(`toggle-text-${nodeId}`);
+            if (textElement) {
+                textElement.textContent = isEnabled ? '已啟用' : '已停用';
+                textElement.style.color = isEnabled ? '#27ae60' : '#e74c3c';
+            }
+        }
+
+        // 儲存時間排程設定
+        async function saveSchedule(nodeId) {
+            const startTime = document.getElementById(`startTime-${nodeId}`).value;
+            const endTime = document.getElementById(`endTime-${nodeId}`).value;
+            const isEnabled = document.getElementById(`enabled-${nodeId}`).checked;
+            const isAllDay = document.getElementById(`allDay-${nodeId}`).checked;
+            
+            if (!startTime || !endTime) {
+                showAlert('請填寫完整的時間設定', 'error');
+                return;
+            }
+
+            const schedule = schedules.find(s => s.node_id === nodeId);
+            if (!schedule) {
+                showAlert('找不到對應的節點設定', 'error');
+                return;
+            }
+
+            const data = {
+                node_id: nodeId,
+                node_name: schedule.node_name,
+                start_time: startTime,
+                end_time: endTime,
+                is_enabled: isEnabled,
+                is_all_day: isAllDay
+            };
+
+            try {
+                const response = await fetch('/api/schedules', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || '儲存失敗');
+                }
+
+                const result = await response.json();
+                showAlert(`${result.message}`, 'success');
+                
+                // 重新載入設定
+                await loadSchedules();
+                
+            } catch (error) {
+                console.error('儲存時間排程失敗:', error);
+                showAlert('儲存失敗: ' + error.message, 'error');
+            }
+        }
+
+        // 顯示警告訊息
+        function showAlert(message, type) {
+            const container = document.getElementById('alertContainer');
+            const alertClass = type === 'success' ? 'alert-success' : 'alert-error';
+            
+            container.innerHTML = `
+                <div class="alert ${alertClass}">
+                    ${message}
+                </div>
+            `;
+            
+            // 3秒後自動消失
+            setTimeout(() => {
+                container.innerHTML = '';
+            }, 3000);
+        }
+
+        // ==================== 批量操作功能 ====================
+
+        // 全選/取消全選
+        function toggleSelectAll() {
+            const selectAllCheckbox = document.getElementById('selectAll');
+            const nodeSelectors = document.querySelectorAll('.node-selector');
+            
+            nodeSelectors.forEach(checkbox => {
+                checkbox.checked = selectAllCheckbox.checked;
+            });
+            
+            updateSelectedCount();
+        }
+
+        // 更新選中節點數量顯示
+        function updateSelectedCount() {
+            const selectedNodes = document.querySelectorAll('.node-selector:checked');
+            const countElement = document.getElementById('selectedCount');
+            const selectAllCheckbox = document.getElementById('selectAll');
+            const allNodes = document.querySelectorAll('.node-selector');
+            
+            if (selectedNodes.length === 0) {
+                countElement.textContent = '未選擇任何節點';
+                countElement.style.color = '#7f8c8d';
+            } else {
+                countElement.textContent = `已選擇 ${selectedNodes.length} / ${allNodes.length} 個節點`;
+                countElement.style.color = '#2c3e50';
+            }
+            
+            // 更新全選按鈕狀態
+            if (selectAllCheckbox) {
+                selectAllCheckbox.checked = selectedNodes.length === allNodes.length && allNodes.length > 0;
+                selectAllCheckbox.indeterminate = selectedNodes.length > 0 && selectedNodes.length < allNodes.length;
+            }
+            
+            // 更新卡片的視覺狀態
+            const allCards = document.querySelectorAll('.schedule-card[data-node-id]');
+            allCards.forEach(card => {
+                const nodeId = card.getAttribute('data-node-id');
+                const checkbox = document.querySelector(`.node-selector[data-node-id="${nodeId}"]`);
+                
+                if (checkbox && checkbox.checked) {
+                    card.classList.add('selected');
+                } else {
+                    card.classList.remove('selected');
+                }
+            });
+        }
+
+        // 批量套用時間設定
+        function applyBatchTime() {
+            const startTime = document.getElementById('batchStartTime').value;
+            const endTime = document.getElementById('batchEndTime').value;
+            const selectedNodes = document.querySelectorAll('.node-selector:checked');
+            
+            if (!startTime || !endTime) {
+                showAlert('請填寫完整的批量時間設定', 'error');
+                return;
+            }
+            
+            if (selectedNodes.length === 0) {
+                showAlert('請先選擇要套用時間設定的節點', 'error');
+                return;
+            }
+            
+            selectedNodes.forEach(checkbox => {
+                const nodeId = checkbox.getAttribute('data-node-id');
+                const startTimeInput = document.getElementById(`startTime-${nodeId}`);
+                const endTimeInput = document.getElementById(`endTime-${nodeId}`);
+                
+                if (startTimeInput && endTimeInput) {
+                    startTimeInput.value = startTime;
+                    endTimeInput.value = endTime;
+                }
+            });
+            
+            showAlert(`已套用時間設定到 ${selectedNodes.length} 個節點 (${startTime} - ${endTime})`, 'success');
+        }
+
+        // 批量啟用節點
+        function batchEnable() {
+            const selectedNodes = document.querySelectorAll('.node-selector:checked');
+            
+            if (selectedNodes.length === 0) {
+                showAlert('請先選擇要啟用的節點', 'error');
+                return;
+            }
+            
+            selectedNodes.forEach(checkbox => {
+                const nodeId = checkbox.getAttribute('data-node-id');
+                const enabledInput = document.getElementById(`enabled-${nodeId}`);
+                
+                if (enabledInput) {
+                    enabledInput.checked = true;
+                    updateToggleText(nodeId, true);
+                    
+                    // 更新狀態徽章
+                    const card = document.querySelector(`[data-node-id="${nodeId}"]`);
+                    const statusBadge = card.querySelector('.status-badge');
+                    if (statusBadge) {
+                        statusBadge.textContent = '啟用';
+                        statusBadge.className = 'status-badge status-enabled';
+                    }
+                }
+            });
+            
+            showAlert(`已啟用 ${selectedNodes.length} 個節點`, 'success');
+        }
+
+        // 批量停用節點
+        function batchDisable() {
+            const selectedNodes = document.querySelectorAll('.node-selector:checked');
+            
+            if (selectedNodes.length === 0) {
+                showAlert('請先選擇要停用的節點', 'error');
+                return;
+            }
+            
+            selectedNodes.forEach(checkbox => {
+                const nodeId = checkbox.getAttribute('data-node-id');
+                const enabledInput = document.getElementById(`enabled-${nodeId}`);
+                
+                if (enabledInput) {
+                    enabledInput.checked = false;
+                    updateToggleText(nodeId, false);
+                    
+                    // 更新狀態徽章
+                    const card = document.querySelector(`[data-node-id="${nodeId}"]`);
+                    const statusBadge = card.querySelector('.status-badge');
+                    if (statusBadge) {
+                        statusBadge.textContent = '停用';
+                        statusBadge.className = 'status-badge status-disabled';
+                    }
+                }
+            });
+            
+            showAlert(`已停用 ${selectedNodes.length} 個節點`, 'success');
+        }
+
+        // 切換24小時模式
+        function toggleAllDay(nodeId) {
+            const allDayCheckbox = document.getElementById(`allDay-${nodeId}`);
+            const startTimeInput = document.getElementById(`startTime-${nodeId}`);
+            const endTimeInput = document.getElementById(`endTime-${nodeId}`);
+            
+            if (allDayCheckbox.checked) {
+                // 設定為全天24小時
+                startTimeInput.value = '00:00';
+                endTimeInput.value = '23:59';
+                startTimeInput.disabled = true;
+                endTimeInput.disabled = true;
+                startTimeInput.style.backgroundColor = '#e9ecef';
+                endTimeInput.style.backgroundColor = '#e9ecef';
+                startTimeInput.style.cursor = 'not-allowed';
+                endTimeInput.style.cursor = 'not-allowed';
+            } else {
+                // 恢復手動設定
+                startTimeInput.disabled = false;
+                endTimeInput.disabled = false;
+                startTimeInput.style.backgroundColor = '';
+                endTimeInput.style.backgroundColor = '';
+                startTimeInput.style.cursor = '';
+                endTimeInput.style.cursor = '';
+            }
+            
+            // 更新時間範圍顯示
+            const card = document.querySelector(`[data-node-id="${nodeId}"]`);
+            if (card) {
+                const timeRangeDisplay = card.querySelector('.time-range-display');
+                if (timeRangeDisplay) {
+                    if (allDayCheckbox.checked) {
+                        timeRangeDisplay.innerHTML = `
+                            <strong>時間範圍說明：</strong>
+                            🌏 <span style="color: #27ae60; font-weight: bold;">全天24小時接收警告通知</span>
+                        `;
+                    } else {
+                        const startTime = startTimeInput.value;
+                        const endTime = endTimeInput.value;
+                        timeRangeDisplay.innerHTML = `
+                            <strong>時間範圍說明：</strong>
+                            ${startTime <= endTime ? 
+                                `每日 ${startTime} 至 ${endTime}` : 
+                                `每日 ${startTime} 至隔日 ${endTime} (跨日)`
+                            }
+                        `;
+                    }
+                }
+            }
+        }
+
+        // 保存所有變更
+        async function saveAllSchedules() {
+            const allCards = document.querySelectorAll('.schedule-card[data-node-id]');
+            let saveCount = 0;
+            let errorCount = 0;
+            const errors = [];
+            
+            if (allCards.length === 0) {
+                showAlert('沒有找到任何節點設定', 'error');
+                return;
+            }
+            
+            // 顯示進度提示
+            showAlert('正在保存所有節點設定，請稍候...', 'success');
+            
+            for (const card of allCards) {
+                const nodeId = parseInt(card.getAttribute('data-node-id'));
+                const startTime = document.getElementById(`startTime-${nodeId}`).value;
+                const endTime = document.getElementById(`endTime-${nodeId}`).value;
+                const isEnabled = document.getElementById(`enabled-${nodeId}`).checked;
+                const isAllDay = document.getElementById(`allDay-${nodeId}`).checked;
+                
+                if (!startTime || !endTime) {
+                    errors.push(`節點 ${schedules.find(s => s.node_id === nodeId)?.node_name || nodeId}: 時間設定不完整`);
+                    errorCount++;
+                    continue;
+                }
+                
+                const schedule = schedules.find(s => s.node_id === nodeId);
+                if (!schedule) {
+                    errors.push(`節點 ${nodeId}: 找不到對應的節點設定`);
+                    errorCount++;
+                    continue;
+                }
+                
+                const data = {
+                    node_id: nodeId,
+                    node_name: schedule.node_name,
+                    start_time: startTime,
+                    end_time: endTime,
+                    is_enabled: isEnabled,
+                    is_all_day: isAllDay
+                };
+                
+                try {
+                    const response = await fetch('/api/schedules', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(data)
+                    });
+                    
+                    if (response.ok) {
+                        saveCount++;
+                    } else {
+                        const error = await response.json();
+                        errors.push(`節點 ${schedule.node_name}: ${error.error || '保存失敗'}`);
+                        errorCount++;
+                    }
+                } catch (error) {
+                    errors.push(`節點 ${schedule.node_name}: ${error.message}`);
+                    errorCount++;
+                }
+            }
+            
+            // 顯示結果
+            if (errorCount === 0) {
+                showAlert(`✅ 成功保存所有 ${saveCount} 個節點的設定！`, 'success');
+            } else if (saveCount > 0) {
+                showAlert(`⚠️ 部分保存完成：成功 ${saveCount} 個，失敗 ${errorCount} 個。錯誤詳情請查看控制台`, 'error');
+                console.error('保存錯誤詳情:', errors);
+            } else {
+                showAlert(`❌ 保存失敗：所有 ${errorCount} 個節點都保存失敗`, 'error');
+                console.error('保存錯誤詳情:', errors);
+            }
+            
+            // 重新載入設定
+            await loadSchedules();
+        }
+    </script>
+</body>
+</html> 

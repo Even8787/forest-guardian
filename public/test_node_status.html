@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>節點狀態測試頁面</title>
+    <style>
+        body {
+            font-family: 'Microsoft JhengHei', Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-left: 4px solid #3498db;
+            border-radius: 5px;
+        }
+        .result {
+            background: #2c3e50;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+        .node-status {
+            display: inline-block;
+            padding: 5px 15px;
+            margin: 5px;
+            border-radius: 5px;
+            color: white;
+            font-weight: bold;
+        }
+        .connected { background: #27ae60; }
+        .disconnected { background: #e74c3c; }
+        button {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        button:hover {
+            background: linear-gradient(135deg, #2980b9, #3498db);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background: #f2f2f2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 節點狀態測試頁面</h1>
+        
+        <div class="test-section">
+            <h2>📡 API 測試</h2>
+            <button onclick="testAPI()">🔄 刷新節點狀態</button>
+            <button onclick="testSensorData()">📊 查看感測器數據</button>
+            <button onclick="testSystemSettings()">⚙️ 查看系統設定</button>
+        </div>
+
+        <div class="test-section">
+            <h2>📊 節點連接狀態 (/api/sensors/status)</h2>
+            <div id="statusResult" class="result">點擊「刷新節點狀態」按鈕查看...</div>
+            <div id="statusSummary"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>🌡️ 感測器數據 (/api/sensors)</h2>
+            <div id="sensorResult" class="result">點擊「查看感測器數據」按鈕查看...</div>
+            <div id="sensorTable"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>⚙️ 系統設定 (/api/settings)</h2>
+            <div id="settingsResult" class="result">點擊「查看系統設定」按鈕查看...</div>
+        </div>
+
+        <div class="test-section">
+            <h2>💡 診斷說明</h2>
+            <ul>
+                <li><strong>如果節點二沒有顯示</strong>：表示資料庫中沒有節點二的記錄</li>
+                <li><strong>如果節點二 is_connected 為 false</strong>：表示節點二已斷聯（超過閾值時間未回報）</li>
+                <li><strong>如果 time_since_update 很大</strong>：表示很久沒有收到該節點的數據</li>
+                <li><strong>threshold_used</strong>：目前使用的斷聯判定閾值（毫秒）</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        async function testAPI() {
+            try {
+                const response = await fetch('/api/sensors/status');
+                const data = await response.json();
+                
+                // 顯示原始 JSON
+                document.getElementById('statusResult').textContent = JSON.stringify(data, null, 2);
+                
+                // 生成狀態摘要
+                let summary = '<h3>節點狀態摘要：</h3>';
+                
+                if (Object.keys(data).length === 0) {
+                    summary += '<p style="color: red;">⚠️ 沒有任何節點數據！</p>';
+                } else {
+                    for (const [nodeId, info] of Object.entries(data)) {
+                        const statusClass = info.is_connected ? 'connected' : 'disconnected';
+                        const statusText = info.is_connected ? '已連接' : '已斷聯';
+                        const minutes = Math.floor(info.time_since_update / 60000);
+                        const seconds = Math.floor((info.time_since_update % 60000) / 1000);
+                        
+                        summary += `
+                            <div style="margin: 10px 0; padding: 10px; background: white; border-radius: 5px;">
+                                <h4>節點 ${nodeId} <span class="node-status ${statusClass}">${statusText}</span></h4>
+                                <p>📅 最後更新: ${new Date(info.last_update).toLocaleString('zh-TW')}</p>
+                                <p>⏱️ 距今時間: ${minutes} 分 ${seconds} 秒</p>
+                                <p>⚙️ 斷聯閾值: ${Math.floor(info.threshold_used / 60000)} 分鐘</p>
+                            </div>
+                        `;
+                    }
+                }
+                
+                document.getElementById('statusSummary').innerHTML = summary;
+                
+            } catch (error) {
+                document.getElementById('statusResult').textContent = '❌ 錯誤: ' + error.message;
+                console.error('測試 API 失敗:', error);
+            }
+        }
+
+        async function testSensorData() {
+            try {
+                const response = await fetch('/api/sensors');
+                const data = await response.json();
+                
+                // 顯示原始 JSON
+                document.getElementById('sensorResult').textContent = JSON.stringify(data, null, 2);
+                
+                // 生成表格
+                if (data.length === 0) {
+                    document.getElementById('sensorTable').innerHTML = '<p style="color: red;">⚠️ 沒有感測器數據！</p>';
+                } else {
+                    let table = '<table><thead><tr>';
+                    table += '<th>節點ID</th><th>溫度</th><th>濕度</th><th>PM2.5</th><th>最後更新</th><th>距今時間</th>';
+                    table += '</tr></thead><tbody>';
+                    
+                    const now = new Date();
+                    data.forEach(row => {
+                        const lastUpdate = new Date(row.last_update);
+                        const diffMs = now - lastUpdate;
+                        const diffMin = Math.floor(diffMs / 60000);
+                        const diffSec = Math.floor((diffMs % 60000) / 1000);
+                        
+                        table += '<tr>';
+                        table += `<td><strong>${row.node_id}</strong></td>`;
+                        table += `<td>${row.temperature} °C</td>`;
+                        table += `<td>${row.humidity} %</td>`;
+                        table += `<td>${row.pm25} µg/m³</td>`;
+                        table += `<td>${lastUpdate.toLocaleString('zh-TW')}</td>`;
+                        table += `<td>${diffMin}分${diffSec}秒前</td>`;
+                        table += '</tr>';
+                    });
+                    
+                    table += '</tbody></table>';
+                    document.getElementById('sensorTable').innerHTML = table;
+                }
+                
+            } catch (error) {
+                document.getElementById('sensorResult').textContent = '❌ 錯誤: ' + error.message;
+                console.error('測試感測器數據失敗:', error);
+            }
+        }
+
+        async function testSystemSettings() {
+            try {
+                const response = await fetch('/api/settings');
+                const data = await response.json();
+                
+                document.getElementById('settingsResult').textContent = JSON.stringify(data, null, 2);
+                
+            } catch (error) {
+                document.getElementById('settingsResult').textContent = '❌ 錯誤: ' + error.message;
+                console.error('測試系統設定失敗:', error);
+            }
+        }
+
+        // 頁面載入時自動測試
+        window.onload = function() {
+            testAPI();
+        };
+    </script>
+</body>
+</html>
+

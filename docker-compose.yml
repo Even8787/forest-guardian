@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  # MySQL 資料庫服務
+  mysql:
+    image: mysql:8.0
+    container_name: forest_guardian_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-forest123}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-forest_guardian}
+      MYSQL_USER: ${MYSQL_USER:-forest_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-forest123}
+      TZ: Asia/Taipei
+    command: --default-time-zone='+08:00' --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init-db:/docker-entrypoint-initdb.d
+    networks:
+      - forest_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Node.js 應用服務
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: forest_guardian_app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      # 資料庫配置
+      DB_HOST: mysql
+      DB_USER: ${MYSQL_USER:-forest_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-forest123}
+      DB_NAME: ${MYSQL_DATABASE:-forest_guardian}
+      DB_PORT: 3306
+      # MQTT 配置 - 使用外部 MQTT Broker
+      MQTT_HOST: ${MQTT_HOST:-www.coolerd.net}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      # 應用配置
+      NODE_ENV: production
+      PORT: 3000
+      TZ: Asia/Taipei
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      # 僅在開發模式下掛載代碼（生產環境請註解掉）
+      # - .:/app
+      # - /app/node_modules
+      # 持久化日誌（如果需要）
+      - ./logs:/app/logs
+    networks:
+      - forest_network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/sensors"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+# 網路配置
+networks:
+  forest_network:
+    driver: bridge
+
+# 資料卷配置
+volumes:
+  mysql_data:
+    driver: local
+

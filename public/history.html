@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>歷史紀錄 - 森林守護者系統</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/common.js"></script>
+    <style>
+        .warning-table {
+            width: 90%;
+            margin: 20px auto;
+            border-collapse: collapse;
+        }
+        
+        .warning-table th, .warning-table td {
+            padding: 10px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+        
+        .warning-table th {
+            background-color: #f2f2f2;
+        }
+        
+        .warning-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        
+        .controls {
+            margin: 20px;
+            text-align: center;
+        }
+        
+        .warning-status-filter {
+            margin: 10px 0;
+        }
+        
+        .data-filter {
+            margin: 15px 0;
+        }
+        
+        .data-filter select, .data-filter input {
+            margin: 5px;
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+        
+        .data-filter button {
+            padding: 8px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-menu">
+        <a href="/map.html">地圖監控</a>
+        <a href="/realtime.html">即時數據</a>
+        <a href="/history.html">歷史紀錄</a>
+        <a href="/schedules.html">🕒 時間排程設定</a>
+        <button onclick="logout()" class="logout-btn">登出</button>
+    </div>
+
+    <h2 style="text-align: center;">歷史紀錄管理</h2>
+
+    <!-- 記錄類型選擇 -->
+    <div class="controls" style="margin-bottom: 20px;">
+        <div class="data-filter">
+            <label><strong>記錄類型：</strong></label>
+            <select id="recordTypeSelect" onchange="switchRecordType()">
+                <option value="warnings">警告訊息</option>
+                <option value="rescue">求救紀錄</option>
+                <option value="sensors">感測器數據</option>
+            </select>
+        </div>
+    </div>
+    
+    <!-- 感測器節點選擇 (僅在感測器數據模式顯示) -->
+    <div id="sensorNodeControls" class="controls" style="display: none; margin-bottom: 20px;">
+        <div class="data-filter">
+            <label><strong>節點選擇：</strong></label>
+            <select id="sensorNodeSelect">
+                <option value="all">顯示所有節點</option>
+                <option value="01">節點 01</option>
+                <option value="02">節點 02</option>
+                <option value="03">節點 03</option>
+                <option value="04">節點 04</option>
+                <option value="05">節點 05</option>
+            </select>
+            
+            <label style="margin-left: 15px;"><strong>顯示筆數：</strong></label>
+            <select id="recordLimitSelect">
+                <option value="50">50筆</option>
+                <option value="100" selected>100筆</option>
+                <option value="200">200筆</option>
+                <option value="500">500筆</option>
+            </select>
+        </div>
+    </div>
+
+
+
+    <!-- 查詢控制區域 -->
+    <div class="controls">
+        <input type="date" id="startDate">
+        <input type="date" id="endDate">
+        <div class="warning-status-filter">
+            <label>狀態：</label>
+            <select id="statusSelect">
+                <option value="">全部</option>
+                <option value="pending">未處理</option>
+                <option value="processing">處理中</option>
+                <option value="completed">已完成</option>
+            </select>
+        </div>
+        <button onclick="fetchCurrentHistory()">查詢</button>
+    </div>
+
+    <!-- 動態表格區域 -->
+    <div id="tableContainer">
+        <table class="warning-table">
+            <thead id="tableHeader">
+                <!-- 動態生成 -->
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+        </table>
+    </div>
+
+    <script>
+        // 檢查登入狀態
+        if (!sessionStorage.getItem('isLoggedIn')) {
+            window.location.href = '/login.html';
+        }
+
+        // 全局變量
+        let currentRecordType = 'warnings';
+        let currentData = [];
+
+        // 初始化日期選擇器
+        const today = new Date();
+        const lastWeek = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+        const dateFormat = date => date.toISOString().split('T')[0];
+        
+        document.getElementById('startDate').value = dateFormat(lastWeek);
+        document.getElementById('endDate').value = dateFormat(today);
+
+        // 記錄類型切換函數
+        function switchRecordType() {
+            currentRecordType = document.getElementById('recordTypeSelect').value;
+            
+            // 顯示或隱藏感測器節點選擇控制
+            const sensorNodeControls = document.getElementById('sensorNodeControls');
+            if (currentRecordType === 'sensors') {
+                sensorNodeControls.style.display = 'block';
+            } else {
+                sensorNodeControls.style.display = 'none';
+            }
+            
+            updateTableHeader();
+            fetchCurrentHistory();
+        }
+
+        // 更新表格標題
+        function updateTableHeader() {
+            const tableHeader = document.getElementById('tableHeader');
+            
+            if (currentRecordType === 'warnings') {
+                tableHeader.innerHTML = `
+                    <tr>
+                        <th>時間</th>
+                        <th>警告訊息</th>
+                        <th>狀態</th>
+                    </tr>
+                `;
+            } else if (currentRecordType === 'rescue') {
+                tableHeader.innerHTML = `
+                    <tr>
+                        <th>時間</th>
+                        <th>最近位置</th>
+                        <th>狀態</th>
+                        <th>備註</th>
+                    </tr>
+                `;
+            } else if (currentRecordType === 'sensors') {
+                tableHeader.innerHTML = `
+                    <tr>
+                        <th>監測項目</th>
+                        <th>數值</th>
+                        <th>單位</th>
+                        <th>記錄時間</th>
+                    </tr>
+                `;
+            }
+        }
+
+        // 獲取當前記錄類型的歷史數據
+        async function fetchCurrentHistory() {
+            if (currentRecordType === 'warnings') {
+                await fetchWarningHistory();
+            } else if (currentRecordType === 'rescue') {
+                await fetchRescueHistory();
+            } else if (currentRecordType === 'sensors') {
+                await fetchSensorHistory();
+            }
+        }
+
+        // 警告歷史查詢函數
+        async function fetchWarningHistory() {
+            try {
+                const startDate = document.getElementById('startDate').value;
+                const endDate = document.getElementById('endDate').value;
+                const status = document.getElementById('statusSelect').value;
+                
+                let queryParams = new URLSearchParams();
+                if (startDate) queryParams.append('startDate', startDate);
+                if (endDate) queryParams.append('endDate', endDate);
+                if (status) queryParams.append('status', status);
+                
+                const response = await fetch(`/api/warnings/history?${queryParams.toString()}`);
+                
+                if (!response.ok) {
+                    throw new Error('獲取警告歷史失敗');
+                }
+                
+                const data = await response.json();
+                currentData = data;
+                updateWarningHistoryTable(data);
+            } catch (error) {
+                console.error('獲取警告歷史失敗:', error);
+                alert('獲取警告歷史失敗: ' + error.message);
+            }
+        }
+
+        // 求救紀錄歷史查詢函數
+        async function fetchRescueHistory() {
+            try {
+                const startDate = document.getElementById('startDate').value;
+                const endDate = document.getElementById('endDate').value;
+                const status = document.getElementById('statusSelect').value;
+                
+                let queryParams = new URLSearchParams();
+                if (startDate) queryParams.append('startDate', startDate);
+                if (endDate) queryParams.append('endDate', endDate);
+                if (status) queryParams.append('status', status);
+                
+                const response = await fetch(`/api/rescue/history?${queryParams.toString()}`);
+                
+                if (!response.ok) {
+                    throw new Error('獲取求救紀錄歷史失敗');
+                }
+                
+                const data = await response.json();
+                currentData = data;
+                updateRescueHistoryTable(data);
+            } catch (error) {
+                console.error('獲取求救紀錄歷史失敗:', error);
+                alert('獲取求救紀錄歷史失敗: ' + error.message);
+            }
+        }
+
+        // 感測器歷史查詢函數
+        async function fetchSensorHistory() {
+            try {
+                const startDate = document.getElementById('startDate').value;
+                const endDate = document.getElementById('endDate').value;
+                const nodeId = document.getElementById('sensorNodeSelect').value;
+                const limit = document.getElementById('recordLimitSelect').value;
+                
+                let queryParams = new URLSearchParams();
+                if (nodeId && nodeId !== 'all') queryParams.append('nodeId', nodeId);
+                if (startDate) queryParams.append('startDate', startDate);
+                if (endDate) queryParams.append('endDate', endDate);
+                if (limit) queryParams.append('limit', limit);
+                
+                const response = await fetch(`/api/sensors/history?${queryParams.toString()}`);
+                
+                if (!response.ok) {
+                    throw new Error('獲取感測器歷史失敗');
+                }
+                
+                const data = await response.json();
+                currentData = data;
+                updateSensorHistoryTable(data, nodeId);
+            } catch (error) {
+                console.error('獲取感測器歷史失敗:', error);
+                alert('獲取感測器歷史失敗: ' + error.message);
+            }
+        }
+
+        // 更新警告歷史表格
+        function updateWarningHistoryTable(data) {
+            const tbody = document.getElementById('historyTableBody');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; padding: 20px; color: #666;">沒有找到警告訊息記錄</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = data.map(warning => `
+                <tr>
+                    <td>${new Date(warning.timestamp).toLocaleString()}</td>
+                    <td>${warning.warning_message}</td>
+                    <td>${getStatusText(warning.status)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // 更新求救紀錄歷史表格
+        function updateRescueHistoryTable(data) {
+            const tbody = document.getElementById('historyTableBody');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 20px; color: #666;">沒有找到求救紀錄</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = data.map(rescue => {
+                // 使用後端格式化的時間（已經是台灣本地時間）
+                let timeDisplay = rescue.formatted_request_time || rescue.formatted_created_at || '時間解析失敗';
+                
+                // 如果後端沒有格式化時間，手動處理
+                if (!rescue.formatted_request_time && !rescue.formatted_created_at) {
+                    try {
+                        // 直接使用資料庫中的時間（已經是台灣時區）
+                        const dbTime = rescue.request_time || rescue.created_at;
+                        if (dbTime) {
+                            // 將 MySQL DATETIME 轉換為顯示格式，不進行時區轉換
+                            const parts = dbTime.split(/[- :]/);
+                            const date = new Date(parts[0], parts[1]-1, parts[2], parts[3], parts[4], parts[5]);
+                            timeDisplay = date.toLocaleString('zh-TW', {
+                                year: 'numeric',
+                                month: '2-digit',
+                                day: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit',
+                                hour12: false
+                            });
+                        }
+                    } catch (error) {
+                        console.error('時間解析錯誤:', error);
+                        timeDisplay = '時間解析失敗';
+                    }
+                }
+                
+                // 格式化位置顯示
+                const formatLocation = (location) => {
+                    if (!location) return '位置未知';
+                    // 直接顯示位置（如：節點一、節點二）
+                    return location;
+                };
+                
+                return `
+                    <tr>
+                        <td>${timeDisplay}</td>
+                        <td><strong>${formatLocation(rescue.location)}</strong></td>
+                        <td>${getStatusText(rescue.status)}</td>
+                        <td style="max-width: 200px; word-wrap: break-word;">${rescue.notes || '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 更新感測器歷史表格
+        function updateSensorHistoryTable(data, selectedNode) {
+            const tbody = document.getElementById('historyTableBody');
+            
+            if (data.length === 0) {
+                const message = selectedNode !== 'all' 
+                    ? `節點 ${selectedNode} 在指定期間內暫無歷史數據` 
+                    : '指定期間內暫無歷史數據';
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 20px; color: #666;">${message}</td></tr>`;
+                return;
+            }
+            
+            tbody.innerHTML = '';
+            
+            // 定義數據項目及其顯示格式
+            const dataItems = [
+                { name: 'CO2濃度', key: 'co2', unit: 'ppm', decimals: 0 },
+                { name: 'TVOC濃度', key: 'tvoc', unit: 'ppb', decimals: 0 },
+                { name: '甲醛濃度', key: 'ch2o', unit: 'mg/m³', decimals: 3 },
+                { name: 'PM2.5', key: 'pm25', unit: 'μg/m³', decimals: 1 },
+                { name: '濕度', key: 'humidity', unit: '%', decimals: 1 },
+                { name: '溫度', key: 'temperature', unit: '°C', decimals: 1 },
+                { name: 'PM10', key: 'pm10', unit: 'μg/m³', decimals: 1 },
+                { name: 'PM1.0', key: 'pm1', unit: 'μg/m³', decimals: 1 },
+                { name: '光照度', key: 'light', unit: 'lux', decimals: 0 },
+                { name: '電池電量', key: 'battery', unit: '%', decimals: 1 }
+            ];
+            
+            // 按時間倒序顯示（最新的在前）
+            const sortedData = data.sort((a, b) => 
+                new Date(b.timestamp) - new Date(a.timestamp)
+            );
+            
+            // 按節點分組顯示
+            let currentNode = null;
+            
+            sortedData.forEach(record => {
+                // 如果節點變化，添加節點標題
+                if (selectedNode === 'all' && record.node_id !== currentNode) {
+                    currentNode = record.node_id;
+                    const headerRow = document.createElement('tr');
+                    headerRow.style.backgroundColor = '#f0f0f0';
+                    headerRow.style.fontWeight = 'bold';
+                    headerRow.innerHTML = `
+                        <td colspan="4" style="text-align: center; padding: 10px;">
+                            節點 ${record.node_id} - ${new Date(record.timestamp).toLocaleString('zh-TW')}
+                        </td>
+                    `;
+                    tbody.appendChild(headerRow);
+                } else if (selectedNode !== 'all') {
+                    // 單一節點時，添加時間標題
+                    const timeRow = document.createElement('tr');
+                    timeRow.style.backgroundColor = '#f8f8f8';
+                    timeRow.style.fontWeight = 'bold';
+                    timeRow.innerHTML = `
+                        <td colspan="4" style="text-align: center; padding: 8px;">
+                            記錄時間：${new Date(record.timestamp).toLocaleString('zh-TW')}
+                        </td>
+                    `;
+                    tbody.appendChild(timeRow);
+                }
+                
+                // 顯示該記錄的所有數據項
+                dataItems.forEach(item => {
+                    const tr = document.createElement('tr');
+                    
+                    // 監測項目
+                    const nameCell = document.createElement('td');
+                    nameCell.textContent = item.name;
+                    
+                    // 數值
+                    const valueCell = document.createElement('td');
+                    const value = record[item.key];
+                    if (value !== null && value !== undefined) {
+                        valueCell.textContent = parseFloat(value).toFixed(item.decimals);
+                        
+                        // 添加顏色警示
+                        if (item.key === 'pm25') {
+                            const numValue = parseFloat(value);
+                            if (numValue <= 15) {
+                                valueCell.style.backgroundColor = '#9AD64D';
+                            } else if (numValue <= 35) {
+                                valueCell.style.backgroundColor = '#FFF200';
+                            } else if (numValue <= 54) {
+                                valueCell.style.backgroundColor = '#FF8800';
+                            } else if (numValue <= 150) {
+                                valueCell.style.backgroundColor = '#FF0000';
+                                valueCell.style.color = 'white';
+                            } else {
+                                valueCell.style.backgroundColor = '#7E0023';
+                                valueCell.style.color = 'white';
+                            }
+                        }
+                        
+                        if (item.key === 'temperature') {
+                            const numValue = parseFloat(value);
+                            if (numValue < 10) {
+                                valueCell.style.backgroundColor = '#87CEEB';
+                            } else if (numValue > 35) {
+                                valueCell.style.backgroundColor = '#FF6347';
+                                valueCell.style.color = 'white';
+                            }
+                        }
+                        
+                        if (item.key === 'battery') {
+                            const numValue = parseFloat(value);
+                            if (numValue < 20) {
+                                valueCell.style.backgroundColor = '#FF6347';
+                                valueCell.style.color = 'white';
+                            } else if (numValue < 50) {
+                                valueCell.style.backgroundColor = '#FFA500';
+                            }
+                        }
+                    } else {
+                        valueCell.textContent = '無數據';
+                        valueCell.style.color = '#999';
+                    }
+                    
+                    // 單位
+                    const unitCell = document.createElement('td');
+                    unitCell.textContent = item.unit;
+                    
+                    // 記錄時間
+                    const timeCell = document.createElement('td');
+                    const recordTime = new Date(record.timestamp);
+                    timeCell.textContent = recordTime.toLocaleString('zh-TW');
+                    
+                    tr.appendChild(nameCell);
+                    tr.appendChild(valueCell);
+                    tr.appendChild(unitCell);
+                    tr.appendChild(timeCell);
+                    
+                    tbody.appendChild(tr);
+                });
+                
+                // 添加分隔線
+                if (selectedNode === 'all' || sortedData.indexOf(record) < sortedData.length - 1) {
+                    const separatorRow = document.createElement('tr');
+                    separatorRow.innerHTML = `
+                        <td colspan="4" style="height: 3px; background-color: #ddd; padding: 0;"></td>
+                    `;
+                    tbody.appendChild(separatorRow);
+                }
+            });
+        }
+
+        // 獲取狀態顯示文字
+        function getStatusText(status) {
+            switch (status) {
+                case 'pending': return '未處理';
+                case 'processing': return '處理中';
+                case 'completed': return '已完成';
+                default: return status;
+            }
+        }
+
+        // 初始化
+        updateTableHeader();
+        fetchCurrentHistory();
+    </script>
+</body>
+</html> 

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" type="text/css" media="screen" href="/myweb/style/main.css" />
+    <script src="/myweb/chartjs/Chart.bundle.js"></script>
+    <title>感測器數據</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background-color: #f2f2f2; }
+    </style>
+</head>
+<body>
+    <h1>感測器數據</h1>
+    <button onclick="fetchSensorData()">刷新數據</button>
+    <button onclick="fetchSensorHistory('Temperature Sensor')">查看溫度歷史紀錄</button>
+    <button onclick="fetchSensorHistory('Humidity Sensor')">查看濕度歷史紀錄</button>
+    <button onclick="fetchSensorHistory('Negative Ion Sensor')">查看負離子歷史紀錄</button>
+    <button onclick="fetchSensorHistory('PM2.5 Sensor')">查看 PM2.5 歷史紀錄</button>
+    <table id="sensorTable">
+        <thead>
+            <tr>
+                <th>感測器名稱</th>
+                <th>數值</th>
+                <th>單位</th>
+                <th>最後更新</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <script>
+        async function fetchSensorData() {
+            try {
+                const response = await fetch('/api/sensors');
+                if (!response.ok) throw new Error('網路錯誤');
+    
+                const data = await response.json();
+                const tableBody = document.querySelector('#sensorTable tbody');
+                tableBody.innerHTML = '';
+    
+                data.forEach(sensor => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${sensor.sensor_name}</td>
+                        <td>${sensor.sensor_value}</td>
+                        <td>${sensor.unit}</td>
+                        <td>${new Date(sensor.last_update).toLocaleString()}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('無法獲取數據:', error);
+            }
+        }
+
+        async function fetchSensorHistory(sensorName) {
+            try {
+                const response = await fetch(`/api/sensors/history/${sensorName}`);
+                if (!response.ok) throw new Error('網路錯誤');
+                
+                const data = await response.json();
+                const tableBody = document.querySelector('#sensorTable tbody');
+                tableBody.innerHTML = '';
+                
+                data.forEach(record => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${sensorName}</td>
+                        <td>${record.sensor_value}</td>
+                        <td>${record.unit}</td>
+                        <td>${new Date(record.timestamp).toLocaleString()}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('無法獲取歷史數據:', error);
+            }
+        }
+
+        fetchSensorData();
+    </script>
+</body>
+</html>

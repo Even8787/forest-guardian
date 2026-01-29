@@ -1,0 +1,92 @@
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+}
+
+.nav-menu {
+    background: #333;
+    padding: 12px 10px;
+    margin-bottom: 20px;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.nav-menu a {
+    color: white;
+    text-decoration: none;
+    padding: 10px 15px;
+    margin-right: 10px;
+    display: inline-block;
+}
+
+.nav-menu a:hover {
+    background: #555;
+}
+
+/* 當前頁面高亮顯示 */
+.nav-menu a.active {
+    background-color: #4CAF50;
+    font-weight: bold;
+}
+
+/* 登出按鈕樣式 */
+.logout-btn {
+    position: absolute;
+    right: 10px;
+    background-color: #f44336;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 10px 15px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.logout-btn:hover {
+    background-color: #d32f2f;
+}
+
+/* 編輯模式按鈕樣式 */
+.edit-mode-btn {
+    position: absolute;
+    right: 110px;
+    padding: 10px 15px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    background-color: #4CAF50;
+    color: white;
+    font-size: 14px;
+}
+
+.edit-mode-btn:hover {
+    background-color: #45a049;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+
+th {
+    background-color: #f2f2f2;
+}
+
+button {
+    padding: 5px 10px;
+    margin: 5px;
+    cursor: pointer;
+}
+
+select, input {
+    padding: 5px;
+    margin: 5px;
+} 

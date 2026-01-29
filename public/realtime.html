@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>即時數據 - 森林守護者系統</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .sensor-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .sensor-table th, .sensor-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+        .sensor-table th {
+            background-color: #f2f2f2;
+        }
+        .section {
+            margin-bottom: 30px;
+            position: relative;
+        }
+        .data-source {
+            font-size: 12px;
+            color: #666;
+            text-align: right;
+            margin-top: 5px;
+        }
+        .refresh-btn {
+            padding: 8px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        .refresh-btn:hover {
+            background-color: #45a049;
+        }
+        .refresh-btn:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .last-updated {
+            font-size: 14px;
+            color: #666;
+            margin-left: 10px;
+        }
+        .loading {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 20px;
+            border-radius: 5px;
+            text-align: center;
+            z-index: 10;
+        }
+        .loading.active {
+            display: block;
+        }
+        .error-message {
+            color: red;
+            font-weight: bold;
+            text-align: center;
+            margin: 10px 0;
+            display: none;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 4px solid #3498db;
+            width: 30px;
+            height: 30px;
+            margin: 0 auto 10px auto;
+            animation: spin 2s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .aqi-info {
+            margin-top: 20px;
+            font-size: 14px;
+        }
+        .aqi-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+        .aqi-table th, .aqi-table td {
+            border: 1px solid #ddd;
+            padding: 6px;
+            text-align: center;
+        }
+        .aqi-table th {
+            background-color: #f2f2f2;
+        }
+        .aqi-level-good {
+            background-color: #9AD64D;
+        }
+        .aqi-level-moderate {
+            background-color: #FFF200;
+        }
+        .aqi-level-sensitive {
+            background-color: #FF8800;
+        }
+        .aqi-level-unhealthy {
+            background-color: #FF0000;
+            color: white;
+        }
+        .aqi-level-very-unhealthy {
+            background-color: #B3006B;
+            color: white;
+        }
+        .aqi-level-hazardous {
+            background-color: #7E0023;
+            color: white;
+        }
+        .collapsible {
+            cursor: pointer;
+            color: #0066cc;
+            margin-top: 10px;
+            display: inline-block;
+        }
+        .collapsible:hover {
+            text-decoration: underline;
+        }
+        .collapse-content {
+            display: none;
+            padding: 10px 0;
+        }
+        .page-title {
+            text-align: center;
+            color: #333;
+            margin: 20px 0;
+        }
+        .node-selector {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            background-color: white;
+            cursor: pointer;
+            min-width: 150px;
+        }
+        .node-selector:hover {
+            border-color: #4CAF50;
+        }
+        .node-selector:focus {
+            outline: none;
+            border-color: #4CAF50;
+            box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
+        }
+        .date-input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            background-color: white;
+            cursor: pointer;
+        }
+        .date-input:hover {
+            border-color: #4CAF50;
+        }
+        .date-input:focus {
+            outline: none;
+            border-color: #4CAF50;
+            box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
+        }
+    </style>
+    <script src="/js/common.js"></script>
+    <script src="/js/air_quality.js"></script>
+    <script src="/js/realtime.js"></script>
+</head>
+<body>
+    <div class="nav-menu">
+        <a href="/map.html">地圖監控</a>
+        <a href="/realtime.html">即時數據</a>
+        <a href="/history.html">歷史紀錄</a>
+                    <a href="/schedules.html">🕒 時間排程設定</a>
+        <button onclick="logout()" class="logout-btn">登出</button>
+    </div>
+
+    <h1 class="page-title">森林守護者 - 即時感測數據</h1>
+
+    <!-- 感測器數據區塊 -->
+    <div class="section">
+        <h2 id="sensorDataTitle">感測器即時數據</h2>
+        <div style="margin-bottom: 15px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <label for="nodeSelector" style="font-weight: bold;">選擇節點：</label>
+                <select id="nodeSelector" class="node-selector" onchange="updateSensorData()">
+                    <option value="all">顯示所有節點</option>
+                    <option value="01">節點一</option>
+                    <option value="02">節點二</option>
+                    <option value="03">節點三</option>
+                    <option value="04">節點四</option>
+                    <option value="05">節點五</option>
+                </select>
+                
+                <button id="sensorRefreshBtn" class="refresh-btn" onclick="updateSensorData()">刷新數據</button>
+                <span id="sensorLastUpdated" class="last-updated"></span>
+            </div>
+        </div>
+        <div id="sensorError" class="error-message"></div>
+        <div id="sensorLoading" class="loading">
+            <div class="spinner"></div>
+            <div>載入中...</div>
+        </div>
+        <table class="sensor-table">
+            <thead>
+                <tr>
+                    <th>監測項目</th>
+                    <th>數值</th>
+                    <th>單位</th>
+                    <th>更新時間</th>
+                </tr>
+            </thead>
+            <tbody id="sensorTableBody">
+                <tr>
+                    <td colspan="4" style="text-align: center;">載入中，請稍候...</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="data-source">資料來源：森林守護者感測器網路</div>
+    </div>
+
+    <!-- 環境部空氣品質數據區塊（保留） -->
+    <div class="section">
+        <h2>環境部空氣品質數據</h2>
+        <button id="airQualityRefreshBtn" class="refresh-btn" onclick="updateAirQualityData()">刷新數據</button>
+        <span id="airQualityLastUpdated" class="last-updated"></span>
+        <div id="airQualityError" class="error-message"></div>
+        <div id="airQualityLoading" class="loading">
+            <div class="spinner"></div>
+            <div>載入中...</div>
+        </div>
+    <table class="sensor-table">
+        <thead>
+            <tr>
+                    <th>測站位置</th>
+                    <th>監測項目</th>
+                <th>數值</th>
+                <th>單位</th>
+                    <th>發布時間</th>
+            </tr>
+        </thead>
+            <tbody id="airQualityTableBody">
+                <tr>
+                    <td colspan="5" style="text-align: center;">載入中，請稍候...</td>
+                </tr>
+            </tbody>
+    </table>
+        <div class="data-source">資料來源：台灣環境部空氣品質監測網</div>
+        
+        <div class="aqi-info">
+            <div class="collapsible" onclick="toggleAQIInfo()">▶ 顯示空氣品質等級說明</div>
+            <div id="aqiInfo" class="collapse-content">
+                <p>PM2.5 濃度等級說明：</p>
+                <table class="aqi-table">
+                    <thead>
+                        <tr>
+                            <th>等級</th>
+                            <th>PM2.5 濃度 (μg/m³)</th>
+                            <th>影響</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="aqi-level-good">
+                            <td>良好</td>
+                            <td>0-15</td>
+                            <td>空氣品質令人滿意，基本無空氣污染</td>
+                        </tr>
+                        <tr class="aqi-level-moderate">
+                            <td>普通</td>
+                            <td>16-35</td>
+                            <td>空氣品質可接受，但某些污染物可能對極少數異常敏感人群健康有較弱影響</td>
+                        </tr>
+                        <tr class="aqi-level-sensitive">
+                            <td>對敏感族群不健康</td>
+                            <td>36-54</td>
+                            <td>敏感族群成員可能會受到影響，但一般大眾不會受到影響</td>
+                        </tr>
+                        <tr class="aqi-level-unhealthy">
+                            <td>不健康</td>
+                            <td>55-150</td>
+                            <td>每個人都可能開始感覺到健康不適，敏感族群可能會受到更嚴重的健康影響</td>
+                        </tr>
+                        <tr class="aqi-level-very-unhealthy">
+                            <td>非常不健康</td>
+                            <td>151-250</td>
+                            <td>健康警報：每個人都可能遭遇更嚴重的健康影響</td>
+                        </tr>
+                        <tr class="aqi-level-hazardous">
+                            <td>危害</td>
+                            <td>251+</td>
+                            <td>健康警報：所有人都可能面臨嚴重的健康危害</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 檢查登入狀態
+        if (!sessionStorage.getItem('isLoggedIn')) {
+            window.location.href = '/login.html';
+        }
+
+        /**
+         * 顯示/隱藏空氣品質等級說明
+         */
+        function toggleAQIInfo() {
+            const content = document.getElementById('aqiInfo');
+            const collapsible = document.querySelector('.collapsible');
+            
+            if (content.style.display === 'block') {
+                content.style.display = 'none';
+                collapsible.textContent = '▶ 顯示空氣品質等級說明';
+            } else {
+                content.style.display = 'block';
+                collapsible.textContent = '▼ 隱藏空氣品質等級說明';
+            }
+        }
+
+        /**
+         * 顯示加載狀態
+         * @param {string} section - 區塊名稱 (airQuality 或 sensor)
+         * @param {boolean} isLoading - 是否正在加載
+         */
+        function showLoading(section, isLoading) {
+            const loadingElement = document.getElementById(`${section}Loading`);
+            const refreshButton = document.getElementById(`${section}RefreshBtn`);
+            
+            if (isLoading) {
+                loadingElement.classList.add('active');
+                refreshButton.disabled = true;
+            } else {
+                loadingElement.classList.remove('active');
+                refreshButton.disabled = false;
+            }
+        }
+
+        /**
+         * 顯示錯誤信息
+         * @param {string} section - 區塊名稱 (airQuality 或 sensor)
+         * @param {string} message - 錯誤信息
+         */
+        function showError(section, message) {
+            const errorElement = document.getElementById(`${section}Error`);
+            
+            if (message) {
+                errorElement.textContent = message;
+                errorElement.style.display = 'block';
+            } else {
+                errorElement.style.display = 'none';
+            }
+        }
+
+        /**
+         * 更新環境部空氣品質數據
+         */
+        async function updateAirQualityData() {
+            showLoading('airQuality', true);
+            showError('airQuality', '');
+            
+            try {
+                // 輸出 navigator.onLine 狀態檢查網絡連接
+                console.log('網絡連接狀態:', navigator.onLine ? '已連接' : '未連接');
+                
+                await updateAirQualityTable('airQualityTableBody');
+                document.getElementById('airQualityLastUpdated').textContent = `最後更新: ${new Date().toLocaleString()}`;
+            } catch (error) {
+                console.error('獲取空氣品質數據失敗:', error);
+                
+                // 顯示更詳細的錯誤信息
+                let errorMessage = `獲取數據失敗: ${error.message}`;
+                
+                // 檢測是否為網絡連接問題
+                if (!navigator.onLine) {
+                    errorMessage = '網絡連接問題，請檢查您的網絡連接後重試';
+                } else if (error.message.includes('API 請求失敗: 503')) {
+                    errorMessage = '無法連接到環境部API，服務可能暫時不可用';
+                } else if (error.message.includes('找不到南投鹿谷測站的數據')) {
+                    errorMessage = '找不到南投鹿谷測站的數據，請稍後再試';
+                }
+                
+                showError('airQuality', errorMessage);
+                
+                // 添加重試按鈕
+                const retryButton = document.createElement('button');
+                retryButton.className = 'refresh-btn';
+                retryButton.style.marginLeft = '10px';
+                retryButton.textContent = '重試';
+                retryButton.onclick = updateAirQualityData;
+                
+                const errorDiv = document.getElementById('airQualityError');
+                if (errorDiv && !errorDiv.querySelector('button')) {
+                    errorDiv.appendChild(retryButton);
+                }
+            } finally {
+                showLoading('airQuality', false);
+            }
+        }
+
+        // 初始更新感測器數據
+        updateSensorData();
+        
+        // 初始更新環境部數據
+        updateAirQualityData();
+
+        // 定時更新 (感測器數據每30秒更新一次，環境部數據每5分鐘更新一次)
+        setInterval(updateSensorData, 30 * 1000);
+        setInterval(updateAirQualityData, 5 * 60 * 1000);
+    </script>
+</body>
+</html> 
