@@ -21,7 +21,7 @@
 
 ```bash
 # 1. 克隆專案
-git clone https://github.com/你的帳號/forest-guardian.git
+git clone https://github.com/Even8787/forest-guardian.git
 cd forest-guardian
 
 # 2. 啟動服務
