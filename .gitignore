@@ -23,9 +23,10 @@ Thumbs.db
 # 保留 init-db 資料夾中的 SQL
 !init-db/
 
-# 說明文檔（可選保留，但這裡排除以精簡專案）
+# 說明文檔（保留重要的部署文檔）
 *.md
 !README.md
+!DEPLOYMENT.md
 
 # Docker 數據卷（本地數據）
 mysql_data/
